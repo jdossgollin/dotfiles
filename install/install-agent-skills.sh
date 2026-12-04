@@ -18,6 +18,25 @@ if [[ -n "${CI:-}" ]]; then
     return 2>/dev/null || exit 0
 fi
 
+# The mattpocock/skills set was vendored into claude-skills/skills on
+# 2026-12-04. Remove the symlinks this script used to make for it, since they
+# sit where the vendored folders now go and would block `git pull` there. Only
+# a symlink into ~/.agents/skills (absolute or relative) is removed; a real
+# folder is left alone.
+FORMER_AGENT_SKILLS=(
+    grill-me grilling teach wayfinder grill-with-docs domain-modeling research
+    prototype to-spec to-tickets handoff wait-what to-questionnaire
+    setup-matt-pocock-skills diagnosing-bugs tdd codebase-design implement
+    wizard writing-for-agents
+)
+for skill_dir in "${FORMER_AGENT_SKILLS[@]}"; do
+    link="$HOME/.claude/skills/$skill_dir"
+    if [[ -L "$link" ]] && [[ "$(readlink "$link")" == *".agents/skills/$skill_dir" ]]; then
+        rm "$link"
+        echo "agent skill: removed old $skill_dir link (now vendored in claude-skills)"
+    fi
+done
+
 if ! command -v npx >/dev/null 2>&1; then
     echo "Warning: npx not found; skipping agent skills."
     return 2>/dev/null || exit 0
@@ -28,38 +47,6 @@ AGENT_SKILLS=(
     # Strips AI-writing tells (inflated symbolism, em-dash overuse, rule of
     # three) from prose. Based on Wikipedia's "Signs of AI writing" guide.
     "blader/humanizer:humanizer"
-    # Interviews the user about a plan until every decision is settled.
-    # grill-me only calls grilling, so both are needed.
-    "mattpocock/skills:grill-me"
-    "mattpocock/skills:grilling"
-    # Teaches a topic over several sessions, keeping lessons and learning
-    # records in the current directory.
-    "mattpocock/skills:teach"
-    # Planning and open-ended questions (replaced the Superpowers plugin,
-    # 2026-11-25). wayfinder calls grilling, domain-modeling, research and
-    # prototype; to-spec, to-tickets and wayfinder need the per-repo config
-    # that setup-matt-pocock-skills writes.
-    "mattpocock/skills:wayfinder"
-    "mattpocock/skills:grill-with-docs"
-    "mattpocock/skills:domain-modeling"
-    "mattpocock/skills:research"
-    "mattpocock/skills:prototype"
-    "mattpocock/skills:to-spec"
-    "mattpocock/skills:to-tickets"
-    "mattpocock/skills:handoff"
-    "mattpocock/skills:wait-what"
-    "mattpocock/skills:to-questionnaire"
-    "mattpocock/skills:setup-matt-pocock-skills"
-    # Code work: debugging, test-first, building from a spec, human-only
-    # walkthroughs, and editing skills. Pocock's code-review is left out
-    # because it would shadow Claude Code's built-in /code-review.
-    "mattpocock/skills:diagnosing-bugs"
-    "mattpocock/skills:tdd"
-    # tdd calls codebase-design when a seam's shape is in question.
-    "mattpocock/skills:codebase-design"
-    "mattpocock/skills:implement"
-    "mattpocock/skills:wizard"
-    "mattpocock/skills:writing-for-agents"
     # Designs, critiques, and polishes frontend UI. Downloads a checksummed
     # program on first use; telemetry is off via IMPECCABLE_NO_TELEMETRY in
     # claude-skills/settings.shared.json.
