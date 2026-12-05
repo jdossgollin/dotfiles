@@ -19,10 +19,15 @@ if [[ -n "${CI:-}" ]]; then
 fi
 
 # The mattpocock/skills set was vendored into claude-skills/skills on
-# 2026-12-04. Remove the symlinks this script used to make for it, since they
-# sit where the vendored folders now go and would block `git pull` there. Only
-# a symlink into ~/.agents/skills (absolute or relative) is removed; a real
-# folder is left alone.
+# 2026-12-04. Remove what this script used to install for it:
+# - the ~/.claude/skills/<name> symlink, which sits where the vendored folder
+#   now goes and would block `git pull` there. Only a symlink into
+#   ~/.agents/skills (absolute or relative) is removed; a real folder is the
+#   vendored copy and is left alone.
+# - the copy in ~/.agents/skills/<name> and its entry in the CLI's lock file,
+#   so `npx skills update` can no longer reinstall it.
+# Never use `npx skills remove` for these: it also deletes the vendored
+# folder at ~/.claude/skills/<name>.
 FORMER_AGENT_SKILLS=(
     grill-me grilling teach wayfinder grill-with-docs domain-modeling research
     prototype to-spec to-tickets handoff wait-what to-questionnaire
@@ -31,11 +36,34 @@ FORMER_AGENT_SKILLS=(
 )
 for skill_dir in "${FORMER_AGENT_SKILLS[@]}"; do
     link="$HOME/.claude/skills/$skill_dir"
+    copy="$HOME/.agents/skills/$skill_dir"
     if [[ -L "$link" ]] && [[ "$(readlink "$link")" == *".agents/skills/$skill_dir" ]]; then
         rm "$link"
         echo "agent skill: removed old $skill_dir link (now vendored in claude-skills)"
     fi
+    if [[ -d "$copy" ]] && [[ ! -L "$copy" ]]; then
+        rm -rf "$copy"
+        echo "agent skill: removed old $skill_dir copy from ~/.agents/skills"
+    fi
 done
+lock="$HOME/.agents/.skill-lock.json"
+if [[ -f "$lock" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 - "$lock" "${FORMER_AGENT_SKILLS[@]}" <<'PY'
+import json, sys
+path, names = sys.argv[1], sys.argv[2:]
+with open(path) as f:
+    data = json.load(f)
+skills = data.get("skills", {})
+gone = [n for n in names if n in skills and skills[n].get("source") == "mattpocock/skills"]
+for n in gone:
+    del skills[n]
+if gone:
+    with open(path, "w") as f:
+        json.dump(data, f, indent=2)
+        f.write("\n")
+    print(f"agent skill: dropped {len(gone)} mattpocock entries from {path}")
+PY
+fi
 
 if ! command -v npx >/dev/null 2>&1; then
     echo "Warning: npx not found; skipping agent skills."
