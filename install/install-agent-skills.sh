@@ -102,7 +102,7 @@ for n in sorted(gone):
     target = os.path.join(copies, n)
     # Links other agents got to the copy, in their skill folders
     # (~/.codex/skills, ~/.config/opencode/skills, ~/.gemini/config/skills).
-    for pattern in (".*/skills", ".*/*/skills", ".config/*/skills"):
+    for pattern in (".*/skills", ".*/*/skills"):
         for link in glob.glob(os.path.join(home, pattern, n)):
             if os.path.islink(link) and os.path.normpath(os.path.join(
                     os.path.dirname(link), os.readlink(link))) == target:
@@ -110,7 +110,7 @@ for n in sorted(gone):
                     os.unlink(link)
                     print(f"agent skill: removed old link {link}")
                 except OSError as e:
-                    print(f"Warning: could not remove {link}: {e}")
+                    print(f"Warning: could not remove {link}; delete it by hand: {e}")
     if os.path.isdir(target) and not os.path.islink(target):
         try:
             shutil.rmtree(target)
