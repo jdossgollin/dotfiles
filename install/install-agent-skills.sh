@@ -22,10 +22,11 @@ fi
 # 2026-12-04. Remove what this script used to install for it:
 # - the ~/.claude/skills/<name> symlink, which sits where the vendored folder
 #   now goes and would block `git pull` there. Only a symlink into
-#   ~/.agents/skills (absolute or relative) is removed; a real folder is the
-#   vendored copy and is left alone.
-# - the copy in ~/.agents/skills/<name> and its entry in the CLI's lock file,
-#   so `npx skills update` can no longer reinstall it.
+#   ~/.agents/skills is removed; a real folder is the vendored copy.
+# - the copy in ~/.agents/skills/<name> and its entry in the skills CLI's lock
+#   file, so `npx skills update` cannot reinstall it. A copy is removed only
+#   when the lock records it as from mattpocock/skills, since other skills in
+#   ~/.agents/skills may share these names.
 # Never use `npx skills remove` for these: it also deletes the vendored
 # folder at ~/.claude/skills/<name>.
 FORMER_AGENT_SKILLS=(
@@ -36,31 +37,41 @@ FORMER_AGENT_SKILLS=(
 )
 for skill_dir in "${FORMER_AGENT_SKILLS[@]}"; do
     link="$HOME/.claude/skills/$skill_dir"
-    copy="$HOME/.agents/skills/$skill_dir"
-    if [[ -L "$link" ]] && [[ "$(readlink "$link")" == *".agents/skills/$skill_dir" ]]; then
-        rm "$link"
-        echo "agent skill: removed old $skill_dir link (now vendored in claude-skills)"
-    fi
-    if [[ -d "$copy" ]] && [[ ! -L "$copy" ]]; then
-        rm -rf "$copy"
-        echo "agent skill: removed old $skill_dir copy from ~/.agents/skills"
+    if [[ -L "$link" ]]; then
+        target="$(readlink "$link")"
+        if [[ "${target%/}" == *".agents/skills/$skill_dir" ]]; then
+            rm "$link"
+            echo "agent skill: removed old $skill_dir link (now vendored in claude-skills)"
+        else
+            echo "Warning: $link is a symlink to $target; remove it before pulling claude-skills."
+        fi
     fi
 done
 lock="$HOME/.agents/.skill-lock.json"
 if [[ -f "$lock" ]] && command -v python3 >/dev/null 2>&1; then
-    python3 - "$lock" "${FORMER_AGENT_SKILLS[@]}" <<'PY'
-import json, sys
-path, names = sys.argv[1], sys.argv[2:]
+    python3 - "$lock" "$HOME/.agents/skills" "${FORMER_AGENT_SKILLS[@]}" <<'PY' \
+        || echo "Warning: could not clean mattpocock entries from $lock"
+import json, os, shutil, sys, tempfile
+path, copies, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 with open(path) as f:
     data = json.load(f)
-skills = data.get("skills", {})
-gone = [n for n in names if n in skills and skills[n].get("source") == "mattpocock/skills"]
+skills = data["skills"]
+def from_pocock(entry):
+    return isinstance(entry, dict) and any(
+        "mattpocock/skills" in str(entry.get(k, "")) for k in ("source", "sourceUrl"))
+gone = [n for n in names if from_pocock(skills.get(n))]
 for n in gone:
+    copy = os.path.join(copies, n)
+    if os.path.isdir(copy) and not os.path.islink(copy):
+        shutil.rmtree(copy)
+        print(f"agent skill: removed old {n} copy from ~/.agents/skills")
     del skills[n]
 if gone:
-    with open(path, "w") as f:
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    with os.fdopen(fd, "w") as f:
         json.dump(data, f, indent=2)
         f.write("\n")
+    os.replace(tmp, path)
     print(f"agent skill: dropped {len(gone)} mattpocock entries from {path}")
 PY
 fi
