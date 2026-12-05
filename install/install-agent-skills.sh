@@ -47,11 +47,29 @@ for skill_dir in "${FORMER_AGENT_SKILLS[@]}"; do
         fi
     fi
 done
-lock="$HOME/.agents/.skill-lock.json"
-if [[ -f "$lock" ]] && command -v python3 >/dev/null 2>&1; then
+# Other agents the skills CLI detected got their own links into
+# ~/.agents/skills/<name>; remove those too, so none is left dangling.
+name_args=()
+for skill_dir in "${FORMER_AGENT_SKILLS[@]}"; do name_args+=(-o -name "$skill_dir"); done
+while IFS= read -r other; do
+    target="$(readlink "$other")"
+    if [[ "${target%/}" == *".agents/skills/$(basename "$other")" ]]; then
+        rm "$other"
+        echo "agent skill: removed old link $other"
+    fi
+done < <(find "$HOME"/.[!.]* -maxdepth 4 -type l \( "${name_args[@]:1}" \) 2>/dev/null)
+# The CLI keeps its lock under $XDG_STATE_HOME when that is set.
+if [[ -n "${XDG_STATE_HOME:-}" ]]; then
+    lock="$XDG_STATE_HOME/skills/.skill-lock.json"
+else
+    lock="$HOME/.agents/.skill-lock.json"
+fi
+if [[ -f "$lock" ]] && ! command -v python3 >/dev/null 2>&1; then
+    echo "Warning: python3 not found; old mattpocock entries in $lock and their copies in ~/.agents/skills were not removed."
+elif [[ -f "$lock" ]]; then
     python3 - "$lock" "$HOME/.agents/skills" "${FORMER_AGENT_SKILLS[@]}" <<'PY' \
         || echo "Warning: could not clean mattpocock entries from $lock"
-import json, os, shutil, sys, tempfile
+import json, os, shutil, stat, sys, tempfile
 path, copies, names = sys.argv[1], sys.argv[2], sys.argv[3:]
 with open(path) as f:
     data = json.load(f)
@@ -60,19 +78,30 @@ def from_pocock(entry):
     return isinstance(entry, dict) and any(
         "mattpocock/skills" in str(entry.get(k, "")) for k in ("source", "sourceUrl"))
 gone = [n for n in names if from_pocock(skills.get(n))]
+if gone:
+    # Write the pruned lock first, so a failed copy removal below cannot
+    # leave entries that `npx skills update` would reinstall.
+    for n in gone:
+        del skills[n]
+    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
+    try:
+        with os.fdopen(fd, "w") as f:
+            json.dump(data, f, indent=2)
+            f.write("\n")
+        os.chmod(tmp, stat.S_IMODE(os.stat(path).st_mode))
+        os.replace(tmp, path)
+    except BaseException:
+        os.unlink(tmp)
+        raise
+    print(f"agent skill: dropped {len(gone)} mattpocock entries from {path}")
 for n in gone:
     copy = os.path.join(copies, n)
     if os.path.isdir(copy) and not os.path.islink(copy):
-        shutil.rmtree(copy)
-        print(f"agent skill: removed old {n} copy from ~/.agents/skills")
-    del skills[n]
-if gone:
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path))
-    with os.fdopen(fd, "w") as f:
-        json.dump(data, f, indent=2)
-        f.write("\n")
-    os.replace(tmp, path)
-    print(f"agent skill: dropped {len(gone)} mattpocock entries from {path}")
+        try:
+            shutil.rmtree(copy)
+            print(f"agent skill: removed old {n} copy from ~/.agents/skills")
+        except OSError as e:
+            print(f"Warning: could not remove {copy}: {e}")
 PY
 fi
 
