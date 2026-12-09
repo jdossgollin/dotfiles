@@ -128,7 +128,13 @@ if [ -d "$CLAUDE_SKILLS_DIR" ]; then
     ln -sfnv "$CLAUDE_SKILLS_DIR/skills" ~/.claude/skills
     ln -sfnv "$CLAUDE_SKILLS_DIR/agents" ~/.claude/agents
     ln -sfnv "$CLAUDE_SKILLS_DIR/rules" ~/.claude/rules
-    [ -f "$CLAUDE_SKILLS_DIR/CLAUDE.md" ] && ln -sfv "$CLAUDE_SKILLS_DIR/CLAUDE.md" ~/.claude/CLAUDE.md
+    # Global instructions: global/AGENTS.md since the documentation-layout move;
+    # the root CLAUDE.md is the fallback for a clone not yet pulled past it.
+    if [ -f "$CLAUDE_SKILLS_DIR/global/AGENTS.md" ]; then
+        ln -sfv "$CLAUDE_SKILLS_DIR/global/AGENTS.md" ~/.claude/CLAUDE.md
+    elif [ -f "$CLAUDE_SKILLS_DIR/CLAUDE.md" ]; then
+        ln -sfv "$CLAUDE_SKILLS_DIR/CLAUDE.md" ~/.claude/CLAUDE.md
+    fi
     [ -f "$CLAUDE_SKILLS_DIR/dialogue-rules.md" ] && ln -sfv "$CLAUDE_SKILLS_DIR/dialogue-rules.md" ~/.claude/dialogue-rules.md
     # Claude Code settings. ~/.claude/settings.json is GENERATED, never symlinked:
     # shell/sync-settings.py deep-merges settings.shared.json (repo, source of truth

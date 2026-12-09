@@ -70,7 +70,7 @@ See individual install scripts in [`install/`](install/) for the full, authorita
 `GDRIVE_WORK`, `GDRIVE_PERSONAL`. Created from `.paths.template` by
 `install/install-paths.sh` (prompts for them), sourced by `.zshrc`. Repos live
 by convention at `$GITHUB_REPOS/<owner>/<repo>` (no registry); use the `repo`
-command to cd/clone them. Full docs: `claude-skills/docs/repo-layout.md`.
+command to cd/clone them. Full docs: `claude-skills/docs/reference/repo-layout.md`.
 
 **Shell startup:** `.zshrc` → oh-my-zsh → p10k → system/{.function, .alias, .env, .path} → secrets. Conda/mamba lazy-loaded on first use. Target: <200ms (`timezsh` to benchmark).
 
