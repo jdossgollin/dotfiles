@@ -103,7 +103,7 @@ fi
 # Claude Code configuration
 mkdir -p ~/.claude
 
-# Install Claude skills repo (includes CLAUDE.md and skills)
+# Install Claude skills repo (includes global/AGENTS.md and skills)
 # Location comes from .paths ($CLAUDE_SKILLS_DIR); fall back per-platform.
 if [[ -z "${CLAUDE_SKILLS_DIR:-}" ]]; then
     # Convention: repos live at $GITHUB_REPOS/<owner>/<repo> (set in .paths).
