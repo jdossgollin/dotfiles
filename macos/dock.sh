@@ -17,6 +17,7 @@ add_app "/System/Applications/Calendar.app"
 add_app "/System/Applications/Messages.app"
 add_app "/Applications/Signal.app"
 add_app "/Applications/Slack.app"
+add_app "/Applications/Canary Mail.app"
 add_app "/Applications/zoom.us.app"
 
 # Reading
