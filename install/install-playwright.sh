@@ -5,7 +5,7 @@
 #
 # Why this lives here rather than in the skill's setup.sh: the browser is a
 # ~90MB machine-level binary, not skill config, so it should survive a
-# claude-skills reinstall and be present on a fresh machine before any skill
+# agent-skills reinstall and be present on a fresh machine before any skill
 # runs.
 #
 # Version coupling (important): each playwright release requires its own

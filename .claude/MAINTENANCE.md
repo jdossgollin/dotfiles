@@ -101,17 +101,13 @@ The following tools were verified to use official recommended installation metho
 - **git-delta**: Currently uses manual .deb download. Monitor for potential official apt repository.
 - **Quarto**: Currently uses manual .deb download. Monitor for potential official apt repository.
 - **NodeSource**: Verify LTS version is still the recommended approach vs. NVM or other methods.
-- **Third-party agent skills** (`install/install-agent-skills.sh`): pinned, never auto-updated. The installer skips any skill already present, and the `skills` CLI copies files rather than checking out a repo, so an installed skill stays at the commit it was fetched at. Check upstream for changes and update deliberately:
+- **Agent skills** (`install/install-agent-skills.sh`): installed with `gh skill` at user scope for Claude Code and opencode: the lab's set, then jdossgollin/agent-skills with `--force`, then impeccable. gh copies files, so an installed skill stays as it was until the script or `gh skill update --all` runs again. Skills run with full agent permissions, so review a diff before updating a third-party one.
 
-  ```bash
-  npx --yes skills update <name> --global
-  ```
+  `humanizer` (blader/humanizer) is vendored in jdossgollin/agent-skills `skills/humanizer/` at upstream commit `9862685` (2026-09-06), the copy installed here before, because `gh skill` cannot install a repo whose `SKILL.md` sits at its root. An earlier note gave hash `523374d` for the 2026-08-14 fetch; the copy in use matched `9862685`. Snyk rated this package High Risk at install time while Gen rated it Safe and Socket reported 0 alerts; the contents have not been audited.
 
-  Currently installed: `humanizer` (blader/humanizer), fetched 2026-08-14 at hash `523374d`. Skills run with full agent permissions, so review a diff before updating. Snyk rated this package High Risk at install time while Gen rated it Safe and Socket reported 0 alerts; the contents have not been audited.
+  The mattpocock/skills set (installed here 2026-11-11 and 2026-11-25) was vendored into the personal repo's `skills/` on 2026-12-04 at upstream commit `72188b2` and is maintained there (that repo's README, "Planning and ticket skills").
 
-  The mattpocock/skills set (installed here 2026-11-11 and 2026-11-25) was vendored into `claude-skills/skills/` on 2026-12-04 at upstream commit `72188b2` and is maintained there (that repo's README, "Planning and ticket skills"). `install/install-agent-skills.sh` removes the old installs; its comment says what it removes and why `npx skills remove` must not be used. On a machine that had them, run `bash ~/.dotfiles/install/install-agent-skills.sh` before pulling claude-skills, since the old symlinks block that pull. opencode and other harnesses that read `~/.agents/skills` no longer see these skills; `install.sh` links only the vault-chat skills there.
-
-  `impeccable` (pbakaus/impeccable, skill version 4.8.2) installed on 2026-11-11 at hash `e92e2e7`, replacing Anthropic's `frontend-design` plugin. It is not Markdown only: on first use its launcher downloads engine 0.1.22 from the repo's GitHub releases into `~/.impeccable/bin/`, verified against the SHA-256 digests in `scripts/engine-checksums.txt`. Gen rated it Safe, Socket reported 1 alert (not inspected), and Snyk rated it Medium Risk. Telemetry is off through `IMPECCABLE_NO_TELEMETRY=1` in the `env` block of `claude-skills/settings.shared.json`.
+  `impeccable` (pbakaus/impeccable) is pinned to tag `skill-v4.11.0`, the version installed here before (2026-11-11 at skill version 4.8.2, later updated), replacing Anthropic's `frontend-design` plugin. It is not Markdown only: on first use its launcher downloads its engine from the repo's GitHub releases into `~/.impeccable/bin/`, verified against the SHA-256 digests in `scripts/engine-checksums.txt`. Gen rated it Safe, Socket reported 1 alert (not inspected), and Snyk rated it Medium Risk. Telemetry is off through `IMPECCABLE_NO_TELEMETRY=1` in the `env` block of agent-skills `settings.shared.json`.
 
 ### Scientific Computing Considerations
 
@@ -121,7 +117,7 @@ This repository prioritizes scientific computing workflows. When auditing Python
 - **Conda/Mamba**: Still installed via Miniforge for existing environments and for anything already defined in an `environment.yml`. Do not propose removing Miniforge without first checking `conda env list` — it typically holds long-lived project environments that pixi does not replace.
 - **pixi globals**: Machine-wide CLI tools installed with `pixi global install` land in `~/.pixi/bin`, which `system/.path` prepends on both platforms. `nbdime` lives here because `.gitconfig` declares the `jupyternotebook` diff/merge drivers; it is deliberately not installed into the conda base env.
 - **Julia**: juliaup is the official recommended method (not manual downloads)
-- **uv**: Retained because several `claude-skills` scripts use PEP 723 inline metadata with `#!/usr/bin/env -S uv run --script` shebangs, which pixi has no equivalent for.
+- **uv**: Retained because several agent-skills scripts use PEP 723 inline metadata with `#!/usr/bin/env -S uv run --script` shebangs, which pixi has no equivalent for.
 
 **Do not** suggest replacing conda or pixi with mise/asdf unless user explicitly requests workflow simplification.
 

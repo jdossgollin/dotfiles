@@ -34,8 +34,8 @@ elif command -v bat &>/dev/null; then
     alias cat="bat --paging=never"
 fi
 
-# Claude skills (repo lives at $GITHUB_REPOS/jdossgollin/claude-skills by convention)
-_CS_ENV="${GITHUB_REPOS:-$HOME/Documents}/jdossgollin/claude-skills/shell/env.sh"
+# Agent skills (repo lives at $GITHUB_REPOS/jdossgollin/agent-skills by convention)
+_CS_ENV="${GITHUB_REPOS:-$HOME/Documents}/jdossgollin/agent-skills/shell/env.sh"
 [[ -f "$_CS_ENV" ]] && source "$_CS_ENV"
 unset _CS_ENV
 
@@ -77,7 +77,7 @@ elif [[ "$OSTYPE" =~ ^linux ]]; then
     alias preview="xdg-open"
 fi
 
-# Load claude-skills shell integration (the repo() function and GITHUB_REPOS defaults)
-if [[ -f "$GITHUB_REPOS/jdossgollin/claude-skills/shell/env.sh" ]]; then
-    source "$GITHUB_REPOS/jdossgollin/claude-skills/shell/env.sh"
+# Load agent-skills shell integration (the repo() function and GITHUB_REPOS defaults)
+if [[ -f "$GITHUB_REPOS/jdossgollin/agent-skills/shell/env.sh" ]]; then
+    source "$GITHUB_REPOS/jdossgollin/agent-skills/shell/env.sh"
 fi

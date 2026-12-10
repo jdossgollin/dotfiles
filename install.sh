@@ -58,6 +58,7 @@ fi
 . "$DOTFILES_DIR/install/install-node.sh"
 . "$DOTFILES_DIR/install/install-julia.sh"
 . "$DOTFILES_DIR/install/install-claude-code.sh"
+. "$DOTFILES_DIR/install/migrate-claude-skills.sh"
 . "$DOTFILES_DIR/install/install-agent-skills.sh"
 . "$DOTFILES_DIR/install/install-playwright.sh"
 
@@ -74,7 +75,7 @@ ln -sfv "$DOTFILES_DIR/apps/zed/settings.json" ~/.config/zed/settings.json
 
 # Per-machine path anchors (GITHUB_REPOS, GDRIVE_*) -> ~/.dotfiles/.paths
 . "$DOTFILES_DIR/install/install-paths.sh"
-# Load it so the rest of install can use the anchors ($CLAUDE_SKILLS_DIR etc).
+# Load it so the rest of install can use the anchors ($AGENT_SKILLS_DIR etc).
 [[ -f "$DOTFILES_DIR/.paths" ]] && source "$DOTFILES_DIR/.paths"
 
 # VSCodium settings (platform-specific paths)
@@ -103,74 +104,48 @@ fi
 # Claude Code configuration
 mkdir -p ~/.claude
 
-# Install Claude skills repo (includes global/AGENTS.md and skills)
-# Location comes from .paths ($CLAUDE_SKILLS_DIR); fall back per-platform.
-if [[ -z "${CLAUDE_SKILLS_DIR:-}" ]]; then
+# Install the personal agent-skills repo (global/AGENTS.md, rules, agents, settings).
+# Its skills are installed by install/install-agent-skills.sh with gh skill.
+# Location comes from .paths ($AGENT_SKILLS_DIR); fall back per-platform.
+if [[ -z "${AGENT_SKILLS_DIR:-}" ]]; then
     # Convention: repos live at $GITHUB_REPOS/<owner>/<repo> (set in .paths).
     if is-macos; then
-        CLAUDE_SKILLS_DIR="${GITHUB_REPOS:-$HOME/Documents/Github}/jdossgollin/claude-skills"
+        AGENT_SKILLS_DIR="${GITHUB_REPOS:-$HOME/Documents/Github}/jdossgollin/agent-skills"
     else
-        CLAUDE_SKILLS_DIR="$HOME/.local/share/jdossgollin/claude-skills"
+        AGENT_SKILLS_DIR="$HOME/.local/share/jdossgollin/agent-skills"
     fi
 fi
-mkdir -p "$(dirname "$CLAUDE_SKILLS_DIR")"
-if [ -d "$CLAUDE_SKILLS_DIR/.git" ]; then
-    echo "Updating Claude skills..."
-    git -C "$CLAUDE_SKILLS_DIR" pull --quiet
+mkdir -p "$(dirname "$AGENT_SKILLS_DIR")"
+if [ -d "$AGENT_SKILLS_DIR/.git" ]; then
+    echo "Updating agent-skills..."
+    git -C "$AGENT_SKILLS_DIR" pull --quiet
 else
-    echo "Installing Claude skills..."
-    git clone https://github.com/jdossgollin/claude-skills "$CLAUDE_SKILLS_DIR" 2>/dev/null || \
-        echo "Note: Could not clone claude-skills (private repo — expected in CI). Clone manually if needed."
+    echo "Installing agent-skills..."
+    git clone https://github.com/jdossgollin/agent-skills "$AGENT_SKILLS_DIR" 2>/dev/null || \
+        echo "Note: Could not clone agent-skills (private repo — expected in CI). Clone manually if needed."
 fi
 
-# Symlink skills, agents, rules, and config files from claude-skills repo
-if [ -d "$CLAUDE_SKILLS_DIR" ]; then
-    ln -sfnv "$CLAUDE_SKILLS_DIR/skills" ~/.claude/skills
-    ln -sfnv "$CLAUDE_SKILLS_DIR/agents" ~/.claude/agents
-    ln -sfnv "$CLAUDE_SKILLS_DIR/rules" ~/.claude/rules
-    # Global instructions: global/AGENTS.md since the documentation-layout move;
-    # the root CLAUDE.md is the fallback for a clone not yet pulled past it.
-    if [ -f "$CLAUDE_SKILLS_DIR/global/AGENTS.md" ]; then
-        ln -sfv "$CLAUDE_SKILLS_DIR/global/AGENTS.md" ~/.claude/CLAUDE.md
-    elif [ -f "$CLAUDE_SKILLS_DIR/CLAUDE.md" ]; then
-        ln -sfv "$CLAUDE_SKILLS_DIR/CLAUDE.md" ~/.claude/CLAUDE.md
-    fi
-    [ -f "$CLAUDE_SKILLS_DIR/dialogue-rules.md" ] && ln -sfv "$CLAUDE_SKILLS_DIR/dialogue-rules.md" ~/.claude/dialogue-rules.md
+# Symlink agents, rules, and config files from the agent-skills repo
+if [ -d "$AGENT_SKILLS_DIR" ]; then
+    ln -sfnv "$AGENT_SKILLS_DIR/agents" ~/.claude/agents
+    ln -sfnv "$AGENT_SKILLS_DIR/rules" ~/.claude/rules
+    ln -sfv "$AGENT_SKILLS_DIR/global/AGENTS.md" ~/.claude/CLAUDE.md
+    [ -f "$AGENT_SKILLS_DIR/dialogue-rules.md" ] && ln -sfv "$AGENT_SKILLS_DIR/dialogue-rules.md" ~/.claude/dialogue-rules.md
     # Claude Code settings. ~/.claude/settings.json is GENERATED, never symlinked:
     # shell/sync-settings.py deep-merges settings.shared.json (repo, source of truth
     # for hooks/plugins/policy) with ~/.claude/settings.machine.json (this machine's
     # model choice and permission paths). Seed the machine file on first install.
-    if [ ! -f ~/.claude/settings.machine.json ] && [ -f "$CLAUDE_SKILLS_DIR/settings.machine.template.json" ]; then
-        cp -v "$CLAUDE_SKILLS_DIR/settings.machine.template.json" ~/.claude/settings.machine.json
+    if [ ! -f ~/.claude/settings.machine.json ] && [ -f "$AGENT_SKILLS_DIR/settings.machine.template.json" ]; then
+        cp -v "$AGENT_SKILLS_DIR/settings.machine.template.json" ~/.claude/settings.machine.json
         echo "  Edit ~/.claude/settings.machine.json for this machine's model and permission paths."
     fi
-    if [ ! -f "$CLAUDE_SKILLS_DIR/shell/sync-settings.py" ]; then
+    if [ ! -f "$AGENT_SKILLS_DIR/shell/sync-settings.py" ]; then
         echo "Warning: sync-settings.py missing; ~/.claude/settings.json not generated."
     elif ! command -v uv &>/dev/null; then
         echo "Warning: uv not found; run shell/sync-settings.py manually to generate ~/.claude/settings.json."
     else
-        uv run "$CLAUDE_SKILLS_DIR/shell/sync-settings.py" || \
+        uv run "$AGENT_SKILLS_DIR/shell/sync-settings.py" || \
             echo "Warning: settings sync failed; run shell/sync-settings.py manually."
-    fi
-
-    # Link the skills the vault chat uses into ~/.agents/skills, which opencode and
-    # other harnesses read and Claude Code does not. Plain symlinks, so an edit in
-    # claude-skills reaches every harness at once.
-    mkdir -p ~/.agents/skills
-    for skill in todoist zotero lit-search; do
-        if [ -e ~/.agents/skills/$skill ] && [ ! -L ~/.agents/skills/$skill ]; then
-            echo "Warning: ~/.agents/skills/$skill is not a symlink; leaving it alone."
-        else
-            ln -sfnv "$CLAUDE_SKILLS_DIR/skills/$skill" ~/.agents/skills/$skill
-        fi
-    done
-
-    # Link skill CLIs (pdf-extract, zotero, todoist, ...) into ~/.local/bin. These
-    # are real executables, not aliases, so they work in the non-interactive shells
-    # that agent tooling uses. Idempotent; never clobbers a non-symlink.
-    if [ -x "$CLAUDE_SKILLS_DIR/bin/link-clis.sh" ]; then
-        "$CLAUDE_SKILLS_DIR/bin/link-clis.sh" || \
-            echo "Warning: linking skill CLIs failed; run bin/link-clis.sh manually."
     fi
 
     # Anthropic's document-skills plugin (docx/pdf/pptx/xlsx). The marketplace and
@@ -201,9 +176,11 @@ fi
 # notes-system's vault chat: its own installer copies the opencode config, adds the
 # notes-system block to runcom/.zshenv once, and restarts the opencode service.
 NOTES_SYSTEM_DIR="${GITHUB_REPOS:-$HOME/Documents/Github}/jdossgollin/notes-system"
-if [ -x "$NOTES_SYSTEM_DIR/_system/scripts/install_opencode.sh" ] && command -v opencode >/dev/null 2>&1; then
-    "$NOTES_SYSTEM_DIR/_system/scripts/install_opencode.sh" || \
-        echo "Warning: notes-system install_opencode.sh failed; run it manually."
+# scripts/ since notes-system became a package; _system/scripts/ in an older clone.
+NOTES_OPENCODE="$NOTES_SYSTEM_DIR/scripts/install_opencode.sh"
+[ -x "$NOTES_OPENCODE" ] || NOTES_OPENCODE="$NOTES_SYSTEM_DIR/_system/scripts/install_opencode.sh"
+if [ -x "$NOTES_OPENCODE" ] && command -v opencode >/dev/null 2>&1; then
+    "$NOTES_OPENCODE" || echo "Warning: notes-system install_opencode.sh failed; run it manually."
 fi
 
 # Set global gitignore

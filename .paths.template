@@ -4,7 +4,7 @@
 # Sourced by runcom/.zshrc. These are the only per-machine path knobs.
 #
 # GitHub clones live by convention at $GITHUB_REPOS/<owner>/<repo> — no registry.
-# Use the `repo` command (claude-skills/shell/env.sh) to cd/clone them.
+# Use the `repo` command (agent-skills/shell/env.sh) to cd/clone them.
 # Non-GitHub git checkouts (Overleaf, etc.) go under $GIT_REPOS/<host>/<id>.
 
 export GITHUB_REPOS="$HOME/Documents/Github"   # GitHub clones: $GITHUB_REPOS/<owner>/<repo>

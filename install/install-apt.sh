@@ -140,7 +140,7 @@ if ! command -v pixi >/dev/null 2>&1; then
     curl -fsSL https://pixi.sh/install.sh | sh || echo "Warning: pixi failed to install"
 fi
 
-# uv (still required by PEP 723 script shebangs in claude-skills)
+# uv (still required by PEP 723 script shebangs in agent-skills)
 if ! command -v uv >/dev/null 2>&1; then
     echo "Installing uv..."
     curl -LsSf https://astral.sh/uv/install.sh | sh || echo "Warning: uv failed to install"
