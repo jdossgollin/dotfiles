@@ -173,14 +173,15 @@ if [ -d "$AGENT_SKILLS_DIR" ]; then
     fi
 fi
 
-# notes-system's vault chat: its own installer copies the opencode config, adds the
-# notes-system block to runcom/.zshenv once, and restarts the opencode service.
+# notes-system: scripts/install.sh adds the notes-system block (PATH, NOTES_SYSTEM) to
+# runcom/.zshenv once and reports which agent harnesses are installed.
+# An older clone has only install_opencode.sh, in scripts/ or _system/scripts/.
 NOTES_SYSTEM_DIR="${GITHUB_REPOS:-$HOME/Documents/Github}/jdossgollin/notes-system"
-# scripts/ since notes-system became a package; _system/scripts/ in an older clone.
-NOTES_OPENCODE="$NOTES_SYSTEM_DIR/scripts/install_opencode.sh"
-[ -x "$NOTES_OPENCODE" ] || NOTES_OPENCODE="$NOTES_SYSTEM_DIR/_system/scripts/install_opencode.sh"
-if [ -x "$NOTES_OPENCODE" ] && command -v opencode >/dev/null 2>&1; then
-    "$NOTES_OPENCODE" || echo "Warning: notes-system install_opencode.sh failed; run it manually."
+NOTES_INSTALL="$NOTES_SYSTEM_DIR/scripts/install.sh"
+[ -x "$NOTES_INSTALL" ] || NOTES_INSTALL="$NOTES_SYSTEM_DIR/scripts/install_opencode.sh"
+[ -x "$NOTES_INSTALL" ] || NOTES_INSTALL="$NOTES_SYSTEM_DIR/_system/scripts/install_opencode.sh"
+if [ -x "$NOTES_INSTALL" ]; then
+    "$NOTES_INSTALL" || echo "Warning: notes-system $(basename "$NOTES_INSTALL") failed; run it manually."
 fi
 
 # Set global gitignore
