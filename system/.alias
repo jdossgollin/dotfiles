@@ -39,6 +39,28 @@ _CS_ENV="${GITHUB_REPOS:-$HOME/Documents}/jdossgollin/agent-skills/shell/env.sh"
 [[ -f "$_CS_ENV" ]] && source "$_CS_ENV"
 unset _CS_ENV
 
+# Open a repo's Backlog.md board in the browser: `board` inside the repo, or `board <repo name>` from anywhere.
+# The server listens on this machine only, keeps running until logout, and is reused by the next `board`.
+board() {
+    local dir="$PWD" port url
+    if [[ -n "$1" ]]; then
+        dir="$(find "$GITHUB_REPOS" -mindepth 2 -maxdepth 2 -type d -name "$1" | head -1)"
+        [[ -n "$dir" ]] || { echo "board: no repo named $1 in $GITHUB_REPOS" >&2; return 1; }
+    fi
+    while [[ ! -f "$dir/backlog/config.yml" ]]; do
+        [[ "$dir" != / ]] || { echo "board: no backlog/ folder here" >&2; return 1; }
+        dir="$(dirname "$dir")"
+    done
+    dir="$(cd "$dir" && pwd -P)"
+    port=$((6500 + $(printf %s "$dir" | cksum | cut -d' ' -f1) % 400))  # the same port for a repo every time
+    url="http://127.0.0.1:$port/milestones"
+    if ! curl -sf -o /dev/null "$url"; then
+        (cd "$dir" && nohup npx -y backlog.md@2.1.1 browser --no-open --non-interactive --port "$port" >/dev/null 2>&1 &)
+        curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$url" || { echo "board: the server did not start" >&2; return 1; }
+    fi
+    if command -v open >/dev/null; then open "$url"; else xdg-open "$url"; fi
+}
+
 # === Platform-specific aliases ===
 if [[ "$OSTYPE" =~ ^darwin ]]; then
     # macOS: Log off
